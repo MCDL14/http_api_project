@@ -1,0 +1,14 @@
+# DICloak HTTP API 测试配置
+base_url: "https://app.dicloak.com"
+timeout: 30
+
+# 认证：从 DICloak 软件 [Open Api - Http API] 复制密钥
+x_http_key: "19649ec7d86f4ff39108081e1088309f"
+
+# 成员 API 专用（从 DICloak 软件 [成员 - API创建] 获取）
+member_api_token: "19649ec7d86f4ff39108081e1088309f"
+member_api_id: "2020101529854205953"
+
+# 本地 API（用于删除成员等操作）
+local_api_base: "http://127.0.0.1:52140/openapi"
+local_api_key: "0oYQID58sp_sxlB9CobtgtCV2JTrFpKR190tN719tRNfJP4L7YpVe6BfZcOxiY4Y"
