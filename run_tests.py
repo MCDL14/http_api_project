@@ -22,6 +22,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--config", default=None, help="Configuration file path")
     parser.add_argument("--workers", type=int, default=None, help="Parallel worker count")
     parser.add_argument("--dist-mode", default=None, help="xdist distribution mode")
+    parser.add_argument("--default-kernel-version", default=None, help="Default kernel version used for successful env creation cases")
     parser.add_argument("--request-timeout-seconds", type=int, default=None, help="HTTP request timeout")
     parser.add_argument("--retry-times", type=int, default=None, help="Retry count for rate limiting")
     parser.add_argument("--retry-interval-seconds", type=int, default=None, help="Retry interval in seconds")
@@ -38,6 +39,7 @@ def make_overrides(args: argparse.Namespace) -> dict:
         workers=args.workers,
         dist_mode=args.dist_mode,
         serial_marker=args.serial_marker,
+        default_kernel_version=args.default_kernel_version,
     )
 
 
@@ -62,6 +64,8 @@ def base_pytest_cmd(args: argparse.Namespace) -> list[str]:
         cmd += ["--retry-times", str(args.retry_times)]
     if args.retry_interval_seconds is not None:
         cmd += ["--retry-interval-seconds", str(args.retry_interval_seconds)]
+    if args.default_kernel_version is not None:
+        cmd += ["--default-kernel-version", str(args.default_kernel_version)]
     if args.serial_marker is not None:
         cmd += ["--serial-marker", args.serial_marker]
     cmd.extend(args.pytest_args)

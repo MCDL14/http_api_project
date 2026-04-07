@@ -26,6 +26,7 @@ def pytest_addoption(parser):
     parser.addoption("--workers", action="store", type=int, default=None, help="Parallel worker count")
     parser.addoption("--dist-mode", action="store", default=None, help="xdist distribution mode")
     parser.addoption("--serial-marker", action="store", default=None, help="Marker used for serial tests")
+    parser.addoption("--default-kernel-version", action="store", default=None, help="Default kernel version used for successful env creation cases")
     parser.addoption("--request-timeout-seconds", action="store", type=int, default=None, help="HTTP request timeout")
     parser.addoption("--retry-times", action="store", type=int, default=None, help="Retry count for rate limiting")
     parser.addoption("--retry-interval-seconds", action="store", type=int, default=None, help="Retry interval in seconds")
@@ -40,6 +41,7 @@ def load_config(request):
         workers=request.config.getoption("--workers"),
         dist_mode=request.config.getoption("--dist-mode"),
         serial_marker=request.config.getoption("--serial-marker"),
+        default_kernel_version=request.config.getoption("--default-kernel-version"),
     )
     config.load(request.config.getoption("--config"), overrides=overrides)
     yield

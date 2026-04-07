@@ -79,6 +79,9 @@ execution:
   run_serial_after_parallel: true
   serial_marker: "serial"
 
+env_defaults:
+  create_kernel_version: "134"
+
 report:
   port: 9090
   html_file: "test_report_v2.html"
@@ -95,6 +98,7 @@ notification:
 - 默认并发数是 `1`。
 - 不兼容旧配置结构。
 - `member_api` 用于成员创建/编辑接口。
+- `env_defaults.create_kernel_version` 用于所有“成功创建环境”的业务用例默认显式传参；若用例本身要验证其他版本，应在用例里单独覆盖。
 - `local_api` 只用于辅助回查和清理，不替代主业务 HTTP API。
 
 ## 命令行覆盖
@@ -107,6 +111,7 @@ notification:
 - `--workers`
 - `--dist-mode`
 - `--serial-marker`
+- `--default-kernel-version`
 - `--request-timeout-seconds`
 - `--retry-times`
 - `--retry-interval-seconds`
@@ -116,6 +121,7 @@ notification:
 ```bash
 python run_tests.py --workers 4
 python run_tests.py --workers 2 --retry-times 5
+python run_tests.py --default-kernel-version 143
 python run_tests.py --config config/config.yaml --request-timeout-seconds 40
 ```
 
@@ -161,6 +167,8 @@ bash run.sh --workers 3 --retry-times 5
 - `setup.sh` 会自动检测 Python/venv/pip，安装 `requirements.txt` 中的依赖，并校验 `pytest-xdist` 等核心模块。
 - `run.bat` 和 `run.sh` 都统一委托 [run_tests.py](/c:/Users/Administrator/Desktop/api%20project/http_api_project/run_tests.py)。
 - 这两个一键运行脚本都支持透传命令行覆盖参数，例如并发数、重试次数、超时时间等。
+- Linux 下 `run.sh` 会用 `nohup` 后台常驻启动报告服务，避免 SSH 会话退出或脚本结束后报告无法访问。
+- 报告服务 PID 写入 `reports/report_server.pid`，日志写入 `reports/report_server.log`；如需停止服务，执行 `kill $(cat reports/report_server.pid)`。
 
 ## 串并行策略
 

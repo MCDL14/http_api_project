@@ -35,6 +35,7 @@ class Config:
             "workers": ("execution", "workers"),
             "dist_mode": ("execution", "dist_mode"),
             "serial_marker": ("execution", "serial_marker"),
+            "default_kernel_version": ("env_defaults", "create_kernel_version"),
         }
 
         for option_name, path in mapping.items():

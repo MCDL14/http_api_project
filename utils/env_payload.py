@@ -2,6 +2,9 @@
 共享的环境(Profile) payload 常量 - 创建环境时的基础参数模板
 """
 
+from core import config
+
+
 ENV_BASE = {
     "browser": "CHROME",
     "os": {"windows": ["windows-all"], "mac": [], "android": [], "ios": [], "linux": []},
@@ -16,3 +19,22 @@ ENV_BASE = {
     "browser_config": "{\"type\":0,\"browserType\":\"global\"}",
     "env_mutil_open_type": "GLOBAL",
 }
+
+
+def default_create_kernel_version() -> str:
+    value = config.get("env_defaults", "create_kernel_version", default="134")
+    return str(value).strip() if value is not None else ""
+
+
+def build_env_payload(group_id: str | None = None, name: str | None = None, **kwargs) -> dict:
+    payload = {**ENV_BASE}
+    if "kernel_version" not in kwargs and "browser_version_id" not in kwargs:
+        default_kernel = default_create_kernel_version()
+        if default_kernel:
+            payload["kernel_version"] = default_kernel
+    if group_id is not None:
+        payload["group_id"] = group_id
+    if name is not None:
+        payload["name"] = name
+    payload.update(kwargs)
+    return payload

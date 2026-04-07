@@ -29,7 +29,7 @@ local_api:
 
 # 用例执行配置
 execution:
-  # 并发用例数，默认 1，建议按机器和服务承载能力逐步提升
+  # 并发用例数，默认建议为 1，按机器与服务承载能力逐步提升
   workers: 1
   # xdist 分发模式，推荐保持为 loadscope
   dist_mode: "loadscope"
@@ -39,6 +39,12 @@ execution:
   run_serial_after_parallel: true
   # 串行用例使用的 pytest marker 名称
   serial_marker: "serial"
+
+# 环境创建默认参数
+env_defaults:
+  # 所有“成功创建环境”的业务用例，若未单独指定 kernel_version/browser_version_id，则会显式传这个内核版本
+  # 如果某条用例本身就是为了验证其他内核版本，应在用例里显式传入目标版本覆盖此默认值
+  create_kernel_version: "134"
 
 # 报告输出配置
 report:

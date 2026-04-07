@@ -11,6 +11,7 @@ import glob
 import os
 import math
 import platform
+from collections import defaultdict
 from datetime import datetime, timezone, timedelta
 
 # ── 配置 ──────────────────────────────────────────────────────
@@ -31,16 +32,85 @@ def load_results():
     return results
 
 
+def load_containers():
+    containers = []
+    for path in glob.glob(os.path.join(RESULTS_DIR, "*-container.json")):
+        with open(path, encoding="utf-8") as f:
+            containers.append(json.load(f))
+    return containers
+
+
 def load_attachment(source):
     """尝试读取附件 JSON 内容"""
     path = os.path.join(RESULTS_DIR, source)
     if os.path.exists(path):
         try:
             with open(path, encoding="utf-8") as f:
-                return json.dumps(json.load(f), indent=2, ensure_ascii=False)
+                raw = f.read()
+            try:
+                return json.dumps(json.loads(raw), indent=2, ensure_ascii=False)
+            except Exception:
+                return raw
         except Exception:
             pass
     return None
+
+
+def collect_steps_with_attachments(raw_steps, prefix=""):
+    steps_info = []
+
+    def walk(steps, current_prefix=""):
+        for step in steps or []:
+            step_name = step.get("name", "")
+            display_name = step_name
+            if current_prefix and step_name:
+                display_name = f"{current_prefix} > {step_name}"
+            elif current_prefix:
+                display_name = current_prefix
+
+            attachments = []
+            for att in step.get("attachments", []):
+                att_content = load_attachment(att.get("source", ""))
+                if att_content is not None:
+                    attachments.append({
+                        "name": att.get("name", ""),
+                        "content": att_content,
+                    })
+
+            start = step.get("start", 0)
+            stop = step.get("stop", 0)
+            if attachments:
+                steps_info.append({
+                    "name": display_name,
+                    "status": step.get("status", ""),
+                    "duration_ms": stop - start if stop and start else 0,
+                    "attachments": attachments,
+                })
+
+            walk(step.get("steps", []), display_name)
+
+    walk(raw_steps, prefix)
+    return steps_info
+
+
+def build_fixture_steps_map(containers):
+    fixture_steps = defaultdict(lambda: {"before": [], "after": []})
+
+    for container in containers:
+        before_steps = []
+        after_steps = []
+
+        for record in container.get("befores", []):
+            before_steps.extend(collect_steps_with_attachments([record], prefix="Before"))
+
+        for record in container.get("afters", []):
+            after_steps.extend(collect_steps_with_attachments([record], prefix="After"))
+
+        for child_uuid in container.get("children", []):
+            fixture_steps[child_uuid]["before"].extend(before_steps)
+            fixture_steps[child_uuid]["after"].extend(after_steps)
+
+    return fixture_steps
 
 
 def get_label(result, label_name, default="未分类"):
@@ -50,8 +120,9 @@ def get_label(result, label_name, default="未分类"):
     return default
 
 
-def parse_results(results):
+def parse_results(results, fixture_steps_map=None):
     """按 epic > feature 分组，附带步骤和附件信息"""
+    fixture_steps_map = fixture_steps_map or {}
     groups = {}
     for r in results:
         epic = get_label(r, "epic")
@@ -70,22 +141,11 @@ def parse_results(results):
             trace = sd.get("trace", "") or ""
 
         # 提取步骤中的请求/响应附件
+        fixture_steps = fixture_steps_map.get(r.get("uuid", ""), {})
         steps_info = []
-        for step in r.get("steps", []):
-            step_data = {
-                "name": step.get("name", ""),
-                "status": step.get("status", ""),
-            }
-            attachments = []
-            for att in step.get("attachments", []):
-                att_content = load_attachment(att.get("source", ""))
-                if att_content:
-                    attachments.append({
-                        "name": att.get("name", ""),
-                        "content": att_content,
-                    })
-            step_data["attachments"] = attachments
-            steps_info.append(step_data)
+        steps_info.extend(fixture_steps.get("before", []))
+        steps_info.extend(collect_steps_with_attachments(r.get("steps", [])))
+        steps_info.extend(fixture_steps.get("after", []))
 
         severity = "normal"
         for lab in r.get("labels", []):
@@ -315,9 +375,13 @@ def generate_html(stats, groups):
                         first_line = escape_html(item["message"].split("\n")[0][:500])
                         detail_sections += f'<div class="err-msg">{first_line}</div>'
                     for step in item["steps"]:
-                        if step["attachments"]:
-                            for att in step["attachments"]:
-                                detail_sections += f'<div class="att-block"><div class="att-label">{escape_html(step["name"])} - {escape_html(att["name"])}</div><pre class="att-pre">{escape_html(att["content"][:2000])}</pre></div>'
+                        for att in step["attachments"]:
+                            att_block_class = "att-block att-response" if att["name"] == "Response" else "att-block"
+                            detail_sections += (
+                                f'<div class="{att_block_class}"><div class="att-label">'
+                                f'{escape_html(step["name"])} ({fmt_duration(step["duration_ms"])}) - {escape_html(att["name"])}'
+                                f'</div><pre class="att-pre">{escape_html(att["content"])}</pre></div>'
+                            )
                     detail_sections += '</div></td></tr>'
 
             detail_sections += '</tbody></table>'
@@ -370,6 +434,7 @@ body {{ font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Not
 .topbar-right {{ display:flex; gap:8px; align-items:flex-start; }}
 .btn-theme {{ background:rgba(255,255,255,.15); border:none; color:#fff; padding:6px 14px; border-radius:6px; cursor:pointer; font-size:13px; }}
 .btn-theme:hover {{ background:rgba(255,255,255,.25); }}
+.btn-theme.is-active {{ background:rgba(255,255,255,.3); }}
 
 /* 筛选栏 */
 .filter-bar {{ display:flex; gap:8px; margin-bottom:20px; flex-wrap:wrap; }}
@@ -461,6 +526,8 @@ body {{ font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Not
 .detail-content {{ padding:8px 0; }}
 .err-msg {{ background:rgba(239,68,68,.06); color:var(--red); padding:8px 12px; border-radius:6px; font-size:13px; font-family:monospace; margin-bottom:8px; word-break:break-all; }}
 .att-block {{ margin-bottom:8px; }}
+.att-response {{ display:none; }}
+body.show-response .att-response {{ display:block; }}
 .att-label {{ font-size:12px; color:var(--text-muted); margin-bottom:4px; }}
 .att-pre {{ background:var(--bg-code); padding:10px 12px; border-radius:6px; font-size:12px; overflow-x:auto; max-height:300px; overflow-y:auto; white-space:pre-wrap; word-break:break-all; }}
 
@@ -489,7 +556,8 @@ body {{ font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Not
             </div>
         </div>
         <div class="topbar-right">
-            <button class="btn-theme" onclick="toggleTheme()">&#9790; 深色模式</button>
+            <button class="btn-theme" id="btn-response" onclick="toggleResponseVisibility()">显示响应</button>
+            <button class="btn-theme" id="btn-theme-toggle" onclick="toggleTheme()">&#9790; 深色模式</button>
         </div>
     </div>
 
@@ -617,7 +685,7 @@ body {{ font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Not
 // 深色模式
 function toggleTheme() {{
     const html = document.documentElement;
-    const btn = document.querySelector('.btn-theme');
+    const btn = document.getElementById('btn-theme-toggle');
     if (html.getAttribute('data-theme') === 'dark') {{
         html.removeAttribute('data-theme');
         btn.innerHTML = '&#9790; 深色模式';
@@ -625,6 +693,14 @@ function toggleTheme() {{
         html.setAttribute('data-theme', 'dark');
         btn.innerHTML = '&#9788; 浅色模式';
     }}
+}}
+
+function toggleResponseVisibility() {{
+    const body = document.body;
+    const btn = document.getElementById('btn-response');
+    const isVisible = body.classList.toggle('show-response');
+    btn.textContent = isVisible ? '隐藏响应' : '显示响应';
+    btn.classList.toggle('is-active', isVisible);
 }}
 
 // 折叠 epic
@@ -676,8 +752,10 @@ def main():
         print(f"未找到测试结果文件，请确认目录：{RESULTS_DIR}")
         return
 
+    containers = load_containers()
+    fixture_steps_map = build_fixture_steps_map(containers)
     stats = compute_stats(results)
-    groups = parse_results(results)
+    groups = parse_results(results, fixture_steps_map)
     html = generate_html(stats, groups)
 
     os.makedirs(os.path.dirname(OUTPUT_FILE), exist_ok=True)

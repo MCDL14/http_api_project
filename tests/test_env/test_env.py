@@ -29,7 +29,7 @@ import requests as req
 from core import HttpClient, config
 from utils.helpers import assert_success, assert_error
 from utils.test_ids import unique_name
-from utils.env_payload import ENV_BASE
+from utils.env_payload import ENV_BASE, build_env_payload, default_create_kernel_version
 
 _MAC_OVERRIDE = {
     "ua_os": "MAC",
@@ -46,7 +46,7 @@ def _unique(prefix: str) -> str:
 
 
 def _make(group_id: str, **kwargs) -> dict:
-    return {**ENV_BASE, "group_id": group_id, **kwargs}
+    return build_env_payload(group_id=group_id, **kwargs)
 
 
 def _wait_until(predicate, timeout: int = 10, interval: float = 0.5):
@@ -251,6 +251,8 @@ class TestEnvCreate:
             record = _find_in_list(client, env_id)
             assert record is not None
             assert record["ua_os"] == "WINDOWS"
+            detail = _wait_env_detail(env_id, timeout=10)
+            assert str(detail.get("browser_version_id")) == default_create_kernel_version()
         finally:
             if env_id:
                 _cleanup_env(client, env_id)
