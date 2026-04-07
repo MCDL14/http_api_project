@@ -1,0 +1,59 @@
+# HTTP API 基础配置
+api:
+  # HTTP API 服务地址
+  base_url: "http://gin-server-test4.dicloak.com"
+  # 单次请求超时时间，单位：秒
+  request_timeout_seconds: 30
+  # 限流或临时失败后的重试次数
+  retry_times: 5
+  # 每次重试之间的等待时间，单位：秒
+  retry_interval_seconds: 2
+  # 接口限流时返回的业务状态码
+  rate_limit_code: 400010
+  # HTTP API 鉴权使用的 x-http-key
+  x_http_key: "xMMm12cG9BeG45bFh"
+
+# 成员开放接口配置
+member_api:
+  # 成员开放接口 token
+  token: "19649ec7d86f4ff39108081e1088309f"
+  # 成员开放接口 id
+  id: "2020101529854205953"
+
+# 用于回查与清理的 Local API 配置
+local_api:
+  # Local API 服务地址
+  base_url: "http://127.0.0.1:52140/openapi"
+  # Local API 的访问密钥
+  api_key: "1eSwv8f96xsnVApejN3cjctxlMVgCVa4YB1CH2XjbAVHVVXNjpCYvsUsN4-Czge2"
+
+# 用例执行配置
+execution:
+  # 并发用例数，默认 1，建议按机器和服务承载能力逐步提升
+  workers: 1
+  # xdist 分发模式，推荐保持为 loadscope
+  dist_mode: "loadscope"
+  # 运行前是否清理历史报告目录
+  clean_report_dir: true
+  # 是否先跑可并发用例，再跑串行用例
+  run_serial_after_parallel: true
+  # 串行用例使用的 pytest marker 名称
+  serial_marker: "serial"
+
+# 报告输出配置
+report:
+  # 本地查看测试报告使用的端口
+  port: 9090
+  # HTML 报告文件名
+  html_file: "test_report_v2.html"
+  # Allure 原始结果目录
+  results_dir: "reports/allure-results"
+
+# 通知配置
+notification:
+  # 飞书机器人 Webhook 地址
+  webhook_url: "https://open.feishu.cn/open-apis/bot/v2/hook/31c1d87e-8636-42ab-8749-0a264298985d"
+  # 需要 @ 的飞书 open_id
+  at_open_id: "ou_fdf82921bab930c898b9db2a9495875c"
+  # 通知中展示的联系人名称
+  at_name: "马建勋"
